@@ -1,0 +1,256 @@
+import {
+  defineObject,
+  FieldType,
+  NumberDataType,
+  OnDeleteAction,
+  RelationType,
+} from 'twenty-sdk/define';
+
+import {
+  DayOfWeek,
+  ServiceFrequency,
+  ServicePlanStatus,
+  ServiceType,
+} from 'src/constants/domain';
+import {
+  CREW_OBJECT_UNIVERSAL_IDENTIFIER,
+  CREW_SERVICE_PLANS_FIELD_UNIVERSAL_IDENTIFIER,
+  JOB_OBJECT_UNIVERSAL_IDENTIFIER,
+  JOB_SERVICE_PLAN_FIELD_UNIVERSAL_IDENTIFIER,
+  SERVICE_LOCATION_OBJECT_UNIVERSAL_IDENTIFIER,
+  SERVICE_PLAN_OBJECT_UNIVERSAL_IDENTIFIER,
+  SL_SERVICE_PLANS_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_AUTO_GENERATE_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_CHECKLIST_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_CREW_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_CREW_SIZE_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_DAY_OF_WEEK_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_DURATION_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_END_DATE_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_FIRST_SERVICE_DATE_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_FREQUENCY_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_GENERATED_THROUGH_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_PRICE_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_SERVICE_LOCATION_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_SERVICE_TYPE_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_START_TIME_FIELD_UNIVERSAL_IDENTIFIER,
+  SP_STATUS_FIELD_UNIVERSAL_IDENTIFIER,
+} from 'src/constants/universal-identifiers';
+
+/**
+ * A standing agreement to clean a property on a repeating schedule.
+ *
+ * The plan is the *rule*; each visit it produces is a Job. Nothing on the
+ * dispatch board reads the plan directly — the nightly
+ * `generate-recurring-jobs` function materialises Jobs from it, so a crew can
+ * move or cancel one visit without touching the underlying agreement.
+ */
+export default defineObject({
+  universalIdentifier: SERVICE_PLAN_OBJECT_UNIVERSAL_IDENTIFIER,
+  nameSingular: 'servicePlan',
+  namePlural: 'servicePlans',
+  labelSingular: 'Service Plan',
+  labelPlural: 'Service Plans',
+  description: 'A recurring cleaning agreement that generates jobs automatically',
+  icon: 'IconRepeat',
+  fields: [
+    {
+      universalIdentifier: SP_FREQUENCY_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'frequency',
+      type: FieldType.SELECT,
+      label: 'Frequency',
+      icon: 'IconRefresh',
+      defaultValue: `'${ServiceFrequency.BIWEEKLY}'`,
+      options: [
+        { value: ServiceFrequency.WEEKLY, label: 'Weekly', position: 0, color: 'green' },
+        { value: ServiceFrequency.BIWEEKLY, label: 'Every 2 weeks', position: 1, color: 'blue' },
+        {
+          value: ServiceFrequency.EVERY_THREE_WEEKS,
+          label: 'Every 3 weeks',
+          position: 2,
+          color: 'turquoise',
+        },
+        { value: ServiceFrequency.MONTHLY, label: 'Monthly', position: 3, color: 'purple' },
+        { value: ServiceFrequency.QUARTERLY, label: 'Quarterly', position: 4, color: 'orange' },
+        { value: ServiceFrequency.ONE_TIME, label: 'One time', position: 5, color: 'gray' },
+      ],
+    },
+    {
+      universalIdentifier: SP_DAY_OF_WEEK_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'dayOfWeek',
+      type: FieldType.SELECT,
+      label: 'Day of Week',
+      description: 'Which day the recurring visit lands on',
+      icon: 'IconCalendarWeek',
+      options: [
+        { value: DayOfWeek.MONDAY, label: 'Monday', position: 0, color: 'blue' },
+        { value: DayOfWeek.TUESDAY, label: 'Tuesday', position: 1, color: 'purple' },
+        { value: DayOfWeek.WEDNESDAY, label: 'Wednesday', position: 2, color: 'turquoise' },
+        { value: DayOfWeek.THURSDAY, label: 'Thursday', position: 3, color: 'green' },
+        { value: DayOfWeek.FRIDAY, label: 'Friday', position: 4, color: 'yellow' },
+        { value: DayOfWeek.SATURDAY, label: 'Saturday', position: 5, color: 'orange' },
+        { value: DayOfWeek.SUNDAY, label: 'Sunday', position: 6, color: 'red' },
+      ],
+    },
+    {
+      universalIdentifier: SP_START_TIME_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'startTime',
+      type: FieldType.TEXT,
+      label: 'Start Time',
+      description: 'Local start time in 24-hour HH:mm form, e.g. 09:00',
+      icon: 'IconClock',
+      defaultValue: "'09:00'",
+    },
+    {
+      universalIdentifier: SP_DURATION_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'durationMinutes',
+      type: FieldType.NUMBER,
+      label: 'Duration (minutes)',
+      icon: 'IconHourglass',
+      defaultValue: 120,
+      universalSettings: { dataType: NumberDataType.INT },
+    },
+    {
+      universalIdentifier: SP_CREW_SIZE_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'crewSize',
+      type: FieldType.NUMBER,
+      label: 'Cleaners Needed',
+      icon: 'IconUsers',
+      defaultValue: 2,
+      universalSettings: { dataType: NumberDataType.INT },
+    },
+    {
+      universalIdentifier: SP_PRICE_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'price',
+      type: FieldType.CURRENCY,
+      label: 'Price per Visit',
+      icon: 'IconCurrencyDollar',
+    },
+    {
+      universalIdentifier: SP_SERVICE_TYPE_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'serviceType',
+      type: FieldType.SELECT,
+      label: 'Service Type',
+      icon: 'IconSparkles',
+      defaultValue: `'${ServiceType.STANDARD_CLEAN}'`,
+      options: [
+        {
+          value: ServiceType.STANDARD_CLEAN,
+          label: 'Standard Clean',
+          position: 0,
+          color: 'blue',
+        },
+        { value: ServiceType.DEEP_CLEAN, label: 'Deep Clean', position: 1, color: 'purple' },
+        { value: ServiceType.MOVE_IN_OUT, label: 'Move In / Out', position: 2, color: 'orange' },
+        {
+          value: ServiceType.POST_CONSTRUCTION,
+          label: 'Post-Construction',
+          position: 3,
+          color: 'red',
+        },
+        { value: ServiceType.TURNOVER, label: 'Turnover', position: 4, color: 'turquoise' },
+        { value: ServiceType.OFFICE_CLEAN, label: 'Office Clean', position: 5, color: 'green' },
+      ],
+    },
+    {
+      universalIdentifier: SP_STATUS_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'status',
+      type: FieldType.SELECT,
+      label: 'Status',
+      icon: 'IconProgressCheck',
+      defaultValue: `'${ServicePlanStatus.ACTIVE}'`,
+      options: [
+        { value: ServicePlanStatus.ACTIVE, label: 'Active', position: 0, color: 'green' },
+        { value: ServicePlanStatus.PAUSED, label: 'Paused', position: 1, color: 'yellow' },
+        { value: ServicePlanStatus.CANCELLED, label: 'Cancelled', position: 2, color: 'gray' },
+      ],
+    },
+    {
+      universalIdentifier: SP_FIRST_SERVICE_DATE_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'firstServiceDate',
+      type: FieldType.DATE,
+      label: 'First Service Date',
+      description: 'The anchor date. Every future visit is counted forward from here.',
+      icon: 'IconCalendarPlus',
+    },
+    {
+      universalIdentifier: SP_END_DATE_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'endDate',
+      type: FieldType.DATE,
+      label: 'End Date',
+      description: 'Leave empty for an open-ended plan',
+      icon: 'IconCalendarX',
+    },
+    {
+      universalIdentifier: SP_GENERATED_THROUGH_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'generatedThrough',
+      type: FieldType.DATE,
+      label: 'Generated Through',
+      description: 'Bookkeeping: the last date the scheduler has already created jobs for',
+      icon: 'IconCalendarStats',
+    },
+    {
+      universalIdentifier: SP_AUTO_GENERATE_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'autoGenerate',
+      type: FieldType.BOOLEAN,
+      label: 'Auto-Generate Jobs',
+      description: 'Turn off to stop the nightly scheduler creating visits for this plan',
+      icon: 'IconAutomation',
+      defaultValue: true,
+    },
+    {
+      universalIdentifier: SP_CHECKLIST_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'checklist',
+      type: FieldType.TEXT,
+      label: 'Checklist',
+      description: 'Copied onto every job this plan generates',
+      icon: 'IconListCheck',
+    },
+
+    /* ── Relations ─────────────────────────────────────────────────────── */
+    {
+      universalIdentifier: SP_SERVICE_LOCATION_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'serviceLocation',
+      type: FieldType.RELATION,
+      label: 'Service Location',
+      icon: 'IconHome',
+      relationTargetObjectMetadataUniversalIdentifier:
+        SERVICE_LOCATION_OBJECT_UNIVERSAL_IDENTIFIER,
+      relationTargetFieldMetadataUniversalIdentifier:
+        SL_SERVICE_PLANS_FIELD_UNIVERSAL_IDENTIFIER,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.CASCADE,
+        joinColumnName: 'serviceLocationId',
+      },
+    },
+    {
+      universalIdentifier: SP_CREW_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'crew',
+      type: FieldType.RELATION,
+      label: 'Default Crew',
+      description: 'Jobs generated from this plan are pre-assigned to this crew',
+      icon: 'IconUsersGroup',
+      relationTargetObjectMetadataUniversalIdentifier: CREW_OBJECT_UNIVERSAL_IDENTIFIER,
+      relationTargetFieldMetadataUniversalIdentifier:
+        CREW_SERVICE_PLANS_FIELD_UNIVERSAL_IDENTIFIER,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'crewId',
+      },
+    },
+    {
+      universalIdentifier: SP_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'jobs',
+      type: FieldType.RELATION,
+      label: 'Jobs',
+      icon: 'IconCalendarEvent',
+      relationTargetObjectMetadataUniversalIdentifier: JOB_OBJECT_UNIVERSAL_IDENTIFIER,
+      relationTargetFieldMetadataUniversalIdentifier:
+        JOB_SERVICE_PLAN_FIELD_UNIVERSAL_IDENTIFIER,
+      universalSettings: { relationType: RelationType.ONE_TO_MANY },
+    },
+  ],
+});
