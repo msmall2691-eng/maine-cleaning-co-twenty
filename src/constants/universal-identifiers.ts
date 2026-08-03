@@ -1,0 +1,11 @@
+export const APP_DISPLAY_NAME = 'The Maine Cleaning Co.';
+export const APP_DESCRIPTION = 'Scheduling, dispatch and omni-channel inbox for The Maine Cleaning Co.';
+export const APPLICATION_UNIVERSAL_IDENTIFIER = 'af8395e1-4875-4a06-a03f-24e3f4ebbde1';
+export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER = 'db5aea13-ab83-42ee-a725-f1e6ef8131f7';
+export const MAIN_PAGE_FRONT_COMPONENT_UNIVERSAL_IDENTIFIER =
+  'c14d7b8f-c29f-42ad-9fb5-990e7a8b917a';
+export const MAIN_PAGE_LAYOUT_UNIVERSAL_IDENTIFIER = '1e4f4372-a270-4d9c-8632-897601124591';
+export const MAIN_PAGE_LAYOUT_TAB_UNIVERSAL_IDENTIFIER = '1f8e373f-d9bd-4d5d-bd42-35e2859f76a0';
+export const MAIN_PAGE_WIDGET_UNIVERSAL_IDENTIFIER = '4e69287f-b320-4467-a8ce-86d1047260dd';
+export const MAIN_PAGE_NAVIGATION_MENU_ITEM_UNIVERSAL_IDENTIFIER =
+  '1496aabf-8cd8-4249-b2ab-0e6f21fa3530';
