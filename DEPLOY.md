@@ -73,6 +73,7 @@ Variables for both the server and the worker:
 | Variable | Value |
 |---|---|
 | `PG_DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `PORT` | `3000` — see the note below |
 | `REDIS_URL` | `${{Redis.REDIS_URL}}` |
 | `SERVER_URL` | Your public URL, e.g. `https://crm.themainecleaningco.com` — no trailing slash |
 | `ENCRYPTION_KEY` | `openssl rand -base64 32` |
@@ -90,6 +91,13 @@ And on the **worker only**, add:
 Those two stop the worker racing the server to run the same database migrations
 at boot.
 
+> **You need `PORT` *and* `NODE_PORT`, both `3000`.** Twenty listens on
+> `NODE_PORT`, but Railway's proxy routes to whatever `PORT` says. Set only
+> `NODE_PORT` and the deploy goes green, the logs look perfectly healthy — you
+> can watch it map every route — and the domain still answers
+> `502 Application failed to respond`. Nothing in the logs tells you why,
+> because from the app's point of view nothing is wrong.
+>
 > **`LOGIC_FUNCTION_TYPE` is not optional.** In production Twenty defaults it to
 > `DISABLED`. Leave it unset and this app installs cleanly, appears in the
 > sidebar, and then does nothing at all — no nightly scheduling, no inbound
@@ -363,6 +371,7 @@ yarn twenty dev:function:logs
 
 | What you see | Almost always |
 |---|---|
+| 502, but the deploy is green and logs look fine | `PORT` not set to `3000` on Railway |
 | App installs, nothing happens | `LOGIC_FUNCTION_TYPE` unset or `DISABLED` |
 | Recurring jobs never appear | Worker container not running |
 | Inbound texts never arrive | `TWILIO_WEBHOOK_URL` doesn't exactly match the URL set in Twilio |
