@@ -94,7 +94,7 @@ export default defineObject({
     },
     {
       universalIdentifier: CREW_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
-      name: 'jobs',
+      name: 'cleaningJobs',
       type: FieldType.RELATION,
       label: 'Jobs',
       icon: 'IconCalendarEvent',

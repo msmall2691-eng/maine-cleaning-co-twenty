@@ -243,7 +243,7 @@ export default defineObject({
     },
     {
       universalIdentifier: SP_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
-      name: 'jobs',
+      name: 'cleaningJobs',
       type: FieldType.RELATION,
       label: 'Jobs',
       icon: 'IconCalendarEvent',

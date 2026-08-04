@@ -57,7 +57,7 @@ export default defineObject({
   fields: [
     {
       universalIdentifier: SL_ADDRESS_FIELD_UNIVERSAL_IDENTIFIER,
-      name: 'address',
+      name: 'serviceAddress',
       type: FieldType.ADDRESS,
       label: 'Address',
       description: 'Street address of the property',
@@ -238,7 +238,7 @@ export default defineObject({
     },
     {
       universalIdentifier: SL_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
-      name: 'jobs',
+      name: 'cleaningJobs',
       type: FieldType.RELATION,
       label: 'Jobs',
       icon: 'IconCalendarEvent',

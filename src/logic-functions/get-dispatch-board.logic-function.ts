@@ -73,15 +73,17 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
   // A day's worth of padding either side of the UTC window: a job at 8am in
   // Maine is 12:00 UTC, and one late in the evening rolls over to the next UTC
   // date. Filtering tightly on UTC would drop those from the edges of the week.
-  const [{ jobs }, { crews }] = await Promise.all([
+  const [{ cleaningJobs: jobs }, { crews }] = await Promise.all([
     client.query({
-      jobs: {
+      cleaningJobs: {
         __args: {
           filter: {
-            scheduledStart: {
-              gte: `${addDaysToIsoDate(weekStart, -1)}T00:00:00.000Z`,
-              lte: `${addDaysToIsoDate(windowEnd, 1)}T00:00:00.000Z`,
-            },
+            // Two single-operator filters combined with `and` — Twenty refuses
+            // `{ gte, lte }` on one field with "must have exactly one operator".
+            and: [
+              { scheduledStart: { gte: `${addDaysToIsoDate(weekStart, -1)}T00:00:00.000Z` } },
+              { scheduledStart: { lte: `${addDaysToIsoDate(windowEnd, 1)}T00:00:00.000Z` } },
+            ],
           },
           first: MAX_JOBS_PER_WINDOW,
           orderBy: [{ scheduledStart: 'AscNullsLast' }],
@@ -106,7 +108,7 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
               entryCode: true,
               accessNotes: true,
               pets: true,
-              address: {
+              serviceAddress: {
                 addressStreet1: true,
                 addressCity: true,
                 addressState: true,
@@ -180,7 +182,7 @@ type RawJob = {
     entryCode?: string | null;
     accessNotes?: string | null;
     pets?: string | null;
-    address?: {
+    serviceAddress?: {
       addressStreet1?: string | null;
       addressCity?: string | null;
       addressState?: string | null;
@@ -217,7 +219,7 @@ const toDispatchJob = (node: RawJob, timeZone: string): DispatchJob | null => {
     crewId: node.crewId ?? null,
     locationId: node.serviceLocationId ?? location?.id ?? null,
     locationName: location?.name ?? null,
-    addressLine: formatAddress(location?.address),
+    addressLine: formatAddress(location?.serviceAddress),
     entryMethod: location?.entryMethod ?? null,
     entryCode: location?.entryCode ?? null,
     accessNotes: location?.accessNotes ?? null,

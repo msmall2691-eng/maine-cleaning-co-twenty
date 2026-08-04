@@ -43,8 +43,8 @@ import {
  */
 export default defineObject({
   universalIdentifier: JOB_OBJECT_UNIVERSAL_IDENTIFIER,
-  nameSingular: 'job',
-  namePlural: 'jobs',
+  nameSingular: 'cleaningJob',
+  namePlural: 'cleaningJobs',
   labelSingular: 'Job',
   labelPlural: 'Jobs',
   description: 'A single scheduled cleaning visit',

@@ -1,6 +1,6 @@
 {
   "name": "maine-cleaning-co",
-  "version": "0.1.0",
+  "version": "0.1.9",
   "license": "MIT",
   "engines": {
     "node": "^24.5.0",

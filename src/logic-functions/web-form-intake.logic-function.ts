@@ -35,6 +35,18 @@ type FormSubmission = {
   zip?: string;
   /** Base64 data URIs from the website. Counted, never stored — see below. */
   photos?: string[];
+
+  /* ── The names /api/quotes actually uses ─────────────────────────────────
+   * The site's optional WEBHOOK_URL branch builds its own payload with
+   * `customer`-prefixed keys and a pre-formatted estimate string, rather than
+   * the estimate widget's names above. Accepted here so the site needs no
+   * code change. */
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  propertyAddress?: string;
+  /** Already rendered, e.g. "$150-$200" or "Custom quote". */
+  estimateRange?: string;
 };
 
 /**
@@ -42,14 +54,23 @@ type FormSubmission = {
  *
  * Written against the website's existing lead webhook rather than inventing a
  * new contract, so wiring the two together is two environment variables on the
- * site (`WEBHOOK_URL`, `WEBHOOK_SECRET`) and no code change:
+ * site (`WEBHOOK_URL`, `WEBHOOK_SECRET`) and no code change there.
  *
- * - **Auth** accepts either `Authorization: Bearer <secret>` (what the site's
- *   fire-and-forget webhook sends) or `X-Form-Secret` for anything else posting
- *   here later.
- * - **Payload** accepts the estimate widget's own field names — `notes`, `sqft`,
- *   `bathrooms`, `frequency`, `petHair`, `condition`, `estimateMin/Max` — as
- *   well as the generic ones.
+ * Those two are a *separate* pair from the site's `CRM_WEBHOOK_URL`, which
+ * points at BrightBase. The site fans out to each destination independently, so
+ * setting these adds this CRM as an additional sink and leaves BrightBase
+ * receiving exactly what it receives today. Nothing here should ever be wired
+ * up by repointing `CRM_WEBHOOK_URL`.
+ *
+ * - **Auth** accepts `X-Webhook-Secret` (what `/api/quotes` sends),
+ *   `Authorization: Bearer <secret>`, or `X-Form-Secret`. All three go through
+ *   the same constant-time comparison. Note that a header only arrives if it is
+ *   also listed in `forwardedRequestHeaders` below — Twenty drops the rest.
+ * - **Payload** accepts three vocabularies: the generic one, the estimate
+ *   widget's (`notes`, `sqft`, `bathrooms`, `frequency`, `petHair`,
+ *   `condition`, `estimateMin/Max`), and `/api/quotes`'s `customer`-prefixed
+ *   one (`customerName`, `customerEmail`, `customerPhone`, `propertyAddress`,
+ *   `estimateRange`).
  *
  * The property details are folded into the enquiry text rather than used to
  * create a Service Location automatically. Most estimate submissions are people
@@ -139,16 +160,20 @@ const clampFields = (submission: FormSubmission): FormSubmission => {
   const cap = (value: string | undefined, max: number): string | undefined =>
     typeof value === 'string' ? value.slice(0, max) : undefined;
 
+  // The `customer`-prefixed keys are the same values under different names, so
+  // they collapse into the canonical fields here rather than being threaded
+  // through every helper below. Explicit names win when both are present.
   return {
-    name: cap(submission.name, 120),
+    name: cap(submission.name ?? submission.customerName, 120),
     firstName: cap(submission.firstName, 60),
     lastName: cap(submission.lastName, 60),
-    email: cap(submission.email, 254),
-    phone: cap(submission.phone, 32),
+    email: cap(submission.email ?? submission.customerEmail, 254),
+    phone: cap(submission.phone ?? submission.customerPhone, 32),
     message: cap(submission.message, 4000),
     notes: cap(submission.notes, 4000),
     serviceType: cap(submission.serviceType, 60),
-    address: cap(submission.address, 300),
+    address: cap(submission.address ?? submission.propertyAddress, 300),
+    estimateRange: cap(submission.estimateRange, 60),
     preferredDate: cap(submission.preferredDate, 40),
     source: cap(submission.source, 60),
     website: cap(submission.website, 200),
@@ -189,7 +214,19 @@ export const isAuthorised = (event: RoutePayload, expectedSecret: string): boole
     return true;
   }
 
-  return constantTimeEquals(event.headers['x-form-secret'] ?? '', expectedSecret);
+  // `x-webhook-secret` is the one the live site sends from /api/quotes;
+  // `x-form-secret` is kept for anything else pointed here later. Both are
+  // checked unconditionally rather than short-circuiting on the first
+  // non-empty header, so a request carrying a junk value in one and the real
+  // secret in the other still authorises — and, more importantly, so the work
+  // done does not vary with which header was supplied.
+  const viaWebhookHeader = constantTimeEquals(
+    event.headers['x-webhook-secret'] ?? '',
+    expectedSecret,
+  );
+  const viaFormHeader = constantTimeEquals(event.headers['x-form-secret'] ?? '', expectedSecret);
+
+  return viaWebhookHeader || viaFormHeader;
 };
 
 const normaliseEmail = (email: string | undefined): string | null => {
@@ -233,7 +270,9 @@ const buildEnquiryBody = (submission: FormSubmission): string => {
   const details: Array<[string, string | undefined]> = [
     ['Service', describeServiceType(submission.serviceType)],
     ['Frequency', describeFrequency(submission.frequency)],
-    ['Website quote', quoted],
+    // `/api/quotes` sends the range already rendered ("$150-$200", or the
+    // literal "Custom quote") instead of the two numbers, so fall back to it.
+    ['Website quote', quoted ?? submission.estimateRange?.trim()],
     ['Size', formatSqft(submission.sqft)],
     ['Bathrooms', formatBathrooms(submission.bathrooms)],
     ['Condition', describeCondition(submission.condition)],
@@ -380,6 +419,13 @@ export default defineLogicFunction({
     path: '/channels/web-form',
     httpMethod: 'POST',
     isAuthRequired: false,
-    forwardedRequestHeaders: ['x-form-secret', 'content-type'],
+    // Twenty drops every header that is not listed here, so an auth header the
+    // handler checks for but which is missing from this list can never match.
+    forwardedRequestHeaders: [
+      'x-webhook-secret',
+      'x-form-secret',
+      'authorization',
+      'content-type',
+    ],
   },
 });

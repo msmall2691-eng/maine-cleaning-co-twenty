@@ -59,8 +59,8 @@ const handler = async (params: {
   const client = new CoreApiClient();
   const timeZone = process.env.BUSINESS_TIMEZONE || 'America/New_York';
 
-  const { jobs } = await client.query({
-    jobs: {
+  const { cleaningJobs: jobs } = await client.query({
+    cleaningJobs: {
       __args: { filter: { id: { eq: jobId } }, first: 1 },
       edges: {
         node: {
@@ -168,7 +168,7 @@ const handler = async (params: {
   });
 
   await client.mutation({
-    updateJob: {
+    updateCleaningJob: {
       __args: {
         id: jobId,
         data: {
@@ -268,15 +268,16 @@ const collectCapacityWarnings = async (
       return [];
     }
 
-    const { jobs } = await client.query({
-      jobs: {
+    const { cleaningJobs: jobs } = await client.query({
+      cleaningJobs: {
         __args: {
           filter: {
             crewId: { eq: crewId },
-            scheduledStart: {
-              gte: `${addDaysToIsoDate(isoDate, -1)}T00:00:00.000Z`,
-              lte: `${addDaysToIsoDate(isoDate, 2)}T00:00:00.000Z`,
-            },
+            // See get-dispatch-board: a range needs two single-operator filters.
+            and: [
+              { scheduledStart: { gte: `${addDaysToIsoDate(isoDate, -1)}T00:00:00.000Z` } },
+              { scheduledStart: { lte: `${addDaysToIsoDate(isoDate, 2)}T00:00:00.000Z` } },
+            ],
           },
           first: 100,
         },

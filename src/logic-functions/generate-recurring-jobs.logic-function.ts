@@ -170,7 +170,7 @@ const handler = async (
 
         try {
           await client.mutation({
-            createJob: {
+            createCleaningJob: {
               __args: {
                 data: {
                   name: buildJobName(plan, date),
@@ -349,8 +349,8 @@ const loadExistingOccurrenceKeys = async (
   for (let index = 0; index < candidateKeys.length; index += KEY_LOOKUP_CHUNK_SIZE) {
     const chunk = candidateKeys.slice(index, index + KEY_LOOKUP_CHUNK_SIZE);
 
-    const { jobs } = await client.query({
-      jobs: {
+    const { cleaningJobs: jobs } = await client.query({
+      cleaningJobs: {
         __args: {
           filter: { occurrenceKey: { in: chunk } },
           first: chunk.length,

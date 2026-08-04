@@ -51,8 +51,8 @@ const handler = async (params: {
   const client = new CoreApiClient();
   const now = new Date().toISOString();
 
-  const { jobs } = await client.query({
-    jobs: {
+  const { cleaningJobs: jobs } = await client.query({
+    cleaningJobs: {
       __args: { filter: { id: { eq: jobId } }, first: 1 },
       edges: { node: { id: true, actualStart: true, actualEnd: true } },
     },
@@ -84,7 +84,7 @@ const handler = async (params: {
   }
 
   await client.mutation({
-    updateJob: {
+    updateCleaningJob: {
       __args: {
         id: jobId,
         data: {

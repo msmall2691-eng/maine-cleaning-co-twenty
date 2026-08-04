@@ -50,7 +50,7 @@ export default defineObject({
     },
     {
       universalIdentifier: CLEANER_ROLE_FIELD_UNIVERSAL_IDENTIFIER,
-      name: 'role',
+      name: 'cleanerRole',
       type: FieldType.SELECT,
       label: 'Role',
       icon: 'IconBadge',
