@@ -71,9 +71,15 @@ export default defineObject({
           position: 2,
           color: 'turquoise',
         },
-        { value: ServiceFrequency.MONTHLY, label: 'Monthly', position: 3, color: 'purple' },
-        { value: ServiceFrequency.QUARTERLY, label: 'Quarterly', position: 4, color: 'orange' },
-        { value: ServiceFrequency.ONE_TIME, label: 'One time', position: 5, color: 'gray' },
+        {
+          value: ServiceFrequency.EVERY_FOUR_WEEKS,
+          label: 'Every 4 weeks',
+          position: 3,
+          color: 'sky',
+        },
+        { value: ServiceFrequency.MONTHLY, label: 'Monthly', position: 4, color: 'purple' },
+        { value: ServiceFrequency.QUARTERLY, label: 'Quarterly', position: 5, color: 'orange' },
+        { value: ServiceFrequency.ONE_TIME, label: 'One time', position: 6, color: 'gray' },
       ],
     },
     {

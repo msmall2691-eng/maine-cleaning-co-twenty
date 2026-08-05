@@ -1,0 +1,288 @@
+{
+  "_comment": [
+    "The Maine Cleaning Co's live recurring book, lifted out of BrightBase on 2026-08-05.",
+    "BrightBase held 21 recurring_schedules rows, but they collapse to 8 real customers —",
+    "the rest were the same schedule saved more than once (Casey Allison had 6 copies,",
+    "Anna Sweet 4, Sandra Fox 3, Bre Lynch 3). For each customer the newest row wins, and",
+    "its BrightBase id is recorded in sourceScheduleId so the choice can be audited later.",
+    "Nothing here is written back to BrightBase — it stays the system of record for jobs."
+  ],
+  "customers": [
+    {
+      "key": "nadeau",
+      "firstName": "Andrew",
+      "lastName": "Nadeau",
+      "email": "andrew.ja.nadeau@gmail.com",
+      "phone": "+12075765825",
+      "city": "Kennebunk",
+      "sourceClientId": 1
+    },
+    {
+      "key": "sweet",
+      "firstName": "Anna",
+      "lastName": "Sweet",
+      "email": "anna.d.sweet@gmail.com",
+      "phone": "+12075776732",
+      "city": "Scarborough",
+      "sourceClientId": 2
+    },
+    {
+      "key": "lynch",
+      "firstName": "Bre",
+      "lastName": "Lynch",
+      "email": "breannard@yahoo.com",
+      "phone": null,
+      "city": "Scarborough",
+      "sourceClientId": 104
+    },
+    {
+      "key": "allen",
+      "firstName": "Brian",
+      "lastName": "Allen",
+      "email": "ballen34@gmail.com",
+      "phone": "+12077499989",
+      "city": "Gorham",
+      "sourceClientId": 5
+    },
+    {
+      "key": "allison",
+      "firstName": "Casey",
+      "lastName": "Allison",
+      "email": null,
+      "phone": null,
+      "city": "Falmouth",
+      "sourceClientId": 7
+    },
+    {
+      "key": "gauthier",
+      "firstName": "Lindsey",
+      "lastName": "Gauthier",
+      "email": null,
+      "phone": null,
+      "city": "Scarborough",
+      "sourceClientId": 12
+    },
+    {
+      "key": "day",
+      "firstName": "Paul",
+      "lastName": "Day",
+      "email": "revpaulday@gmail.com",
+      "phone": "+12077129896",
+      "city": "Portland",
+      "sourceClientId": 105
+    },
+    {
+      "key": "fox",
+      "firstName": "Sandra",
+      "lastName": "Fox",
+      "email": null,
+      "phone": "+16178492813",
+      "city": "Scarborough",
+      "sourceClientId": 68
+    }
+  ],
+  "locations": [
+    {
+      "key": "nadeau-home",
+      "customerKey": "nadeau",
+      "name": "6 White Pine Lane, Kennebunk",
+      "street": "6 White Pine Lane",
+      "city": "Kennebunk",
+      "state": "ME",
+      "postcode": "",
+      "entryMethod": "CLIENT_HOME",
+      "accessNotes": "Owner is home.",
+      "sourcePropertyId": 8
+    },
+    {
+      "key": "sweet-home",
+      "customerKey": "sweet",
+      "name": "4 Red Barn Circle, Scarborough",
+      "street": "4 Red Barn Circle",
+      "city": "Scarborough",
+      "state": "ME",
+      "postcode": "",
+      "entryMethod": null,
+      "accessNotes": null,
+      "sourcePropertyId": 2
+    },
+    {
+      "key": "lynch-home",
+      "customerKey": "lynch",
+      "name": "12 Freedom Rd, Scarborough",
+      "street": "12 Freedom Rd",
+      "city": "Scarborough",
+      "state": "ME",
+      "postcode": "04074",
+      "entryMethod": null,
+      "accessNotes": null,
+      "sourcePropertyId": 37
+    },
+    {
+      "key": "allen-home",
+      "customerKey": "allen",
+      "name": "130 Plummer Rd, Gorham",
+      "street": "130 Plummer Rd",
+      "city": "Gorham",
+      "state": "ME",
+      "postcode": "",
+      "entryMethod": null,
+      "accessNotes": null,
+      "sourcePropertyId": 31
+    },
+    {
+      "key": "allison-home",
+      "customerKey": "allison",
+      "name": "17 Oakmont Drive, Falmouth",
+      "street": "17 Oakmont Drive",
+      "city": "Falmouth",
+      "state": "ME",
+      "postcode": "",
+      "entryMethod": null,
+      "accessNotes": null,
+      "sourcePropertyId": 10
+    },
+    {
+      "key": "gauthier-home",
+      "customerKey": "gauthier",
+      "name": "12 Farmhouse Rd, Scarborough",
+      "street": "12 Farmhouse Rd",
+      "city": "Scarborough",
+      "state": "ME",
+      "postcode": "",
+      "entryMethod": null,
+      "accessNotes": null,
+      "sourcePropertyId": 12
+    },
+    {
+      "key": "day-home",
+      "customerKey": "day",
+      "name": "360 Capisic St, Portland",
+      "street": "360 Capisic St",
+      "city": "Portland",
+      "state": "ME",
+      "postcode": "04102",
+      "entryMethod": null,
+      "accessNotes": null,
+      "sourcePropertyId": null
+    },
+    {
+      "key": "fox-home",
+      "customerKey": "fox",
+      "name": "18 Kerryman Circle, Scarborough",
+      "street": "18 Kerryman Circle",
+      "city": "Scarborough",
+      "state": "ME",
+      "postcode": "04074",
+      "entryMethod": null,
+      "accessNotes": null,
+      "sourcePropertyId": null
+    }
+  ],
+  "plans": [
+    {
+      "key": "nadeau-plan",
+      "locationKey": "nadeau-home",
+      "name": "Andrew Nadeau — 6 White Pine Lane",
+      "frequency": "EVERY_THREE_WEEKS",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "09:00",
+      "durationMinutes": 240,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-07-14",
+      "sourceScheduleId": 6
+    },
+    {
+      "key": "sweet-plan",
+      "locationKey": "sweet-home",
+      "name": "Anna Sweet — 4 Red Barn Circle",
+      "frequency": "BIWEEKLY",
+      "dayOfWeek": "THURSDAY",
+      "startTime": "09:10",
+      "durationMinutes": 215,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-08-06",
+      "sourceScheduleId": 21
+    },
+    {
+      "key": "lynch-plan",
+      "locationKey": "lynch-home",
+      "name": "Bre Lynch — 12 Freedom Rd",
+      "frequency": "EVERY_FOUR_WEEKS",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "09:00",
+      "durationMinutes": 240,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-08-04",
+      "sourceScheduleId": 16
+    },
+    {
+      "key": "allen-plan",
+      "locationKey": "allen-home",
+      "name": "Brian Allen — 130 Plummer Rd",
+      "frequency": "EVERY_THREE_WEEKS",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "09:00",
+      "durationMinutes": 180,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-07-14",
+      "sourceScheduleId": 5
+    },
+    {
+      "key": "allison-plan",
+      "locationKey": "allison-home",
+      "name": "Casey Allison — 17 Oakmont Drive",
+      "frequency": "BIWEEKLY",
+      "dayOfWeek": "WEDNESDAY",
+      "startTime": "09:00",
+      "durationMinutes": 180,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-08-05",
+      "sourceScheduleId": 20
+    },
+    {
+      "key": "gauthier-plan",
+      "locationKey": "gauthier-home",
+      "name": "Lindsey Gauthier — 12 Farmhouse Rd",
+      "frequency": "BIWEEKLY",
+      "dayOfWeek": "THURSDAY",
+      "startTime": "09:00",
+      "durationMinutes": 180,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-07-16",
+      "sourceScheduleId": 9
+    },
+    {
+      "key": "day-plan",
+      "locationKey": "day-home",
+      "name": "Paul Day — 360 Capisic St",
+      "frequency": "BIWEEKLY",
+      "dayOfWeek": "MONDAY",
+      "startTime": "09:00",
+      "durationMinutes": 150,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-07-06",
+      "sourceScheduleId": 3
+    },
+    {
+      "key": "fox-plan",
+      "locationKey": "fox-home",
+      "name": "Sandra Fox — 18 Kerryman Circle",
+      "frequency": "EVERY_FOUR_WEEKS",
+      "dayOfWeek": "FRIDAY",
+      "startTime": "09:00",
+      "durationMinutes": 180,
+      "crewSize": 2,
+      "serviceType": "STANDARD_CLEAN",
+      "firstServiceDate": "2026-07-24",
+      "sourceScheduleId": 10
+    }
+  ]
+}

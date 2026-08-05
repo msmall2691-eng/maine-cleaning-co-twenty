@@ -127,6 +127,40 @@ describe('occurrencesInWindow — weekly and fortnightly', () => {
 
     expect(dates).toEqual(['2026-08-04', '2026-08-25', '2026-09-15', '2026-10-06', '2026-10-27']);
   });
+
+  it('every-four-weeks steps by 28 days and holds the weekday', () => {
+    // 2026-08-04 is a Tuesday. A 28-day step must stay on Tuesday, which is
+    // what separates this from MONTHLY — see the next assertion.
+    const dates = occurrencesInWindow(
+      {
+        frequency: ServiceFrequency.EVERY_FOUR_WEEKS,
+        firstServiceDate: '2026-08-04',
+      },
+      { from: '2026-08-01', through: '2026-10-31' },
+    );
+
+    expect(dates).toEqual(['2026-08-04', '2026-09-01', '2026-09-29', '2026-10-27']);
+    for (const date of dates) {
+      expect(new Date(`${date}T00:00:00Z`).getUTCDay()).toBe(2);
+    }
+  });
+
+  it('every-four-weeks is not the same as monthly', () => {
+    const window = { from: '2026-08-01', through: '2026-12-31' };
+    const fourWeekly = occurrencesInWindow(
+      { frequency: ServiceFrequency.EVERY_FOUR_WEEKS, firstServiceDate: '2026-08-04' },
+      window,
+    );
+    const monthly = occurrencesInWindow(
+      { frequency: ServiceFrequency.MONTHLY, firstServiceDate: '2026-08-04' },
+      window,
+    );
+
+    // Six 28-day visits versus five calendar-month visits over the same
+    // window, and only the first date is shared.
+    expect(fourWeekly.length).toBeGreaterThan(monthly.length);
+    expect(fourWeekly[1]).not.toBe(monthly[1]);
+  });
 });
 
 describe('occurrencesInWindow — monthly and quarterly', () => {

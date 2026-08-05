@@ -12,6 +12,7 @@ import {
 import { stripChannelPrefix, toE164 } from 'src/lib/phone';
 import {
   collectMediaUrls,
+  constantTimeEquals,
   EMPTY_TWIML,
   isValidTwilioSignature,
   parseFormEncodedBody,
@@ -32,35 +33,62 @@ const TWIML_HEADERS = { 'content-type': 'text/xml' } as const;
  * does the minimum and gets out.
  */
 const handler = async (event: RoutePayload) => {
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const webhookUrl = process.env.TWILIO_WEBHOOK_URL;
+  // Two ways in, and exactly one of them must succeed.
+  //
+  //   1. Straight from Twilio, proven by the HMAC signature over the URL.
+  //   2. Forwarded by BrightBase as JSON, proven by a shared secret.
+  //
+  // The second exists because Twilio posts an inbound message to a single URL
+  // and that URL is BrightBase. A forwarded request cannot carry a signature
+  // that validates here — Twilio signed BrightBase's URL, not ours — but
+  // BrightBase checks the real signature before forwarding, so the chain of
+  // trust is intact.
+  const forwardSecret = process.env.TWILIO_FORWARD_SECRET;
+  const viaForwarder =
+    !!forwardSecret &&
+    constantTimeEquals(event.headers['x-webhook-secret'] ?? '', forwardSecret);
 
-  // Fail closed. An unconfigured secret must never mean "accept everything" —
-  // this endpoint is public, and a forged POST would write into the CRM.
-  if (!authToken || !webhookUrl) {
-    return new Response('Twilio credentials are not configured.', { status: 503 });
-  }
+  const params = viaForwarder
+    ? ((event.body ?? {}) as Record<string, string>)
+    : parseFormEncodedBody(event.rawBody, event.body);
 
-  const params = parseFormEncodedBody(event.rawBody, event.body);
+  if (!viaForwarder) {
+    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    const webhookUrl = process.env.TWILIO_WEBHOOK_URL;
 
-  if (
-    !isValidTwilioSignature({
-      authToken,
-      signature: event.headers['x-twilio-signature'],
-      url: webhookUrl,
-      params,
-    })
-  ) {
-    return new Response('Invalid signature.', { status: 403 });
+    // Fail closed. An unconfigured secret must never mean "accept everything" —
+    // this endpoint is public, and a forged POST would write into the CRM.
+    if (!authToken || !webhookUrl) {
+      return new Response('Twilio credentials are not configured.', { status: 503 });
+    }
+
+    if (
+      !isValidTwilioSignature({
+        authToken,
+        signature: event.headers['x-twilio-signature'],
+        url: webhookUrl,
+        params,
+      })
+    ) {
+      return new Response('Invalid signature.', { status: 403 });
+    }
   }
 
   const from = toE164(stripChannelPrefix(params.From));
   const to = stripChannelPrefix(params.To);
   const body = params.Body ?? '';
 
+  const ok = () =>
+    viaForwarder
+      ? new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      : new Response(EMPTY_TWIML, { status: 200, headers: TWIML_HEADERS });
+
   if (!from) {
     // Nothing useful to file this under; acknowledge so Twilio stops retrying.
-    return new Response(EMPTY_TWIML, { status: 200, headers: TWIML_HEADERS });
+    return ok();
   }
 
   const client = new CoreApiClient();
@@ -84,7 +112,7 @@ const handler = async (event: RoutePayload) => {
     await applyConsentChange(client, result.contactId, consent as SmsConsent);
   }
 
-  return new Response(EMPTY_TWIML, { status: 200, headers: TWIML_HEADERS });
+  return ok();
 };
 
 export default defineLogicFunction({
@@ -99,6 +127,6 @@ export default defineLogicFunction({
     // Twilio cannot send a Twenty bearer token. The request is authenticated by
     // its HMAC signature instead, verified above before anything is written.
     isAuthRequired: false,
-    forwardedRequestHeaders: ['x-twilio-signature', 'content-type'],
+    forwardedRequestHeaders: ['x-twilio-signature', 'x-webhook-secret', 'content-type'],
   },
 });

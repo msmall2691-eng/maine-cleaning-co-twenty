@@ -34,6 +34,7 @@ export enum ServiceFrequency {
   WEEKLY = 'WEEKLY',
   BIWEEKLY = 'BIWEEKLY',
   EVERY_THREE_WEEKS = 'EVERY_THREE_WEEKS',
+  EVERY_FOUR_WEEKS = 'EVERY_FOUR_WEEKS',
   MONTHLY = 'MONTHLY',
   QUARTERLY = 'QUARTERLY',
   ONE_TIME = 'ONE_TIME',
@@ -42,12 +43,18 @@ export enum ServiceFrequency {
 /**
  * How many days each frequency advances. MONTHLY and QUARTERLY are handled by
  * calendar-month arithmetic instead, so they are deliberately absent.
+ *
+ * EVERY_FOUR_WEEKS is a 28-day step, not a calendar month: it always lands on
+ * the same weekday and produces 13 visits a year, which is what a client who
+ * books "every four weeks" actually expects. Use MONTHLY when the client cares
+ * about the date instead ("the 15th").
  */
 export const FREQUENCY_INTERVAL_DAYS: Partial<Record<ServiceFrequency, number>> =
   {
     [ServiceFrequency.WEEKLY]: 7,
     [ServiceFrequency.BIWEEKLY]: 14,
     [ServiceFrequency.EVERY_THREE_WEEKS]: 21,
+    [ServiceFrequency.EVERY_FOUR_WEEKS]: 28,
   };
 
 export enum DayOfWeek {
