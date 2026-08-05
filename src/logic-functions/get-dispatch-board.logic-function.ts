@@ -114,7 +114,11 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
                 addressState: true,
                 addressPostcode: true,
               },
-              client: { id: true, name: { firstName: true, lastName: true } },
+              // Only the id, not the Person itself. Twenty resolves relations
+              // one level deep, so `job → serviceLocation → client` comes back
+              // null however it is asked for — the names are fetched below in a
+              // second query and joined in code.
+              clientId: true,
             },
           },
         },
@@ -129,9 +133,10 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
   ]);
 
   const edges = jobs?.edges ?? [];
+  const clientsById = await fetchClientNames(client, edges);
 
   const mapped: DispatchJob[] = edges
-    .map((edge: { node: RawJob }) => toDispatchJob(edge.node, timeZone))
+    .map((edge: { node: RawJob }) => toDispatchJob(edge.node, timeZone, clientsById))
     .filter((job: DispatchJob | null): job is DispatchJob => job !== null)
     // Trim the padding back off — only the days actually on the board survive.
     .filter((job: DispatchJob) => job.isoDate >= weekStart && job.isoDate < windowEnd);
@@ -154,6 +159,55 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
     jobs: mapped,
     truncated: edges.length >= MAX_JOBS_PER_WINDOW,
   };
+};
+
+/**
+ * The customer name for every job on the board, keyed by Person id.
+ *
+ * A separate round trip only because Twenty will not traverse two relations in
+ * one query. The ids are de-duplicated first, so a week of visits for the same
+ * eight clients costs one small query rather than one per card. A failure here
+ * is not worth losing the board over — the cards simply fall back to the
+ * address, which is what a crew navigates by anyway.
+ */
+const fetchClientNames = async (
+  client: CoreApiClient,
+  edges: Array<{ node: RawJob }>,
+): Promise<Map<string, string>> => {
+  const ids = [
+    ...new Set(
+      edges
+        .map((edge) => edge.node.serviceLocation?.clientId)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  ];
+
+  if (ids.length === 0) {
+    return new Map();
+  }
+
+  try {
+    const { people } = await client.query({
+      people: {
+        __args: { filter: { id: { in: ids } }, first: ids.length },
+        edges: { node: { id: true, name: { firstName: true, lastName: true } } },
+      },
+    });
+
+    return new Map(
+      (people?.edges ?? []).map((edge: { node: RawPerson }) => [
+        edge.node.id,
+        [edge.node.name?.firstName, edge.node.name?.lastName].filter(Boolean).join(' ').trim(),
+      ]),
+    );
+  } catch {
+    return new Map();
+  }
+};
+
+type RawPerson = {
+  id: string;
+  name?: { firstName?: string | null; lastName?: string | null } | null;
 };
 
 type RawCrew = {
@@ -188,22 +242,23 @@ type RawJob = {
       addressState?: string | null;
       addressPostcode?: string | null;
     } | null;
-    client?: { id?: string; name?: { firstName?: string; lastName?: string } | null } | null;
+    clientId?: string | null;
   } | null;
 };
 
-const toDispatchJob = (node: RawJob, timeZone: string): DispatchJob | null => {
+const toDispatchJob = (
+  node: RawJob,
+  timeZone: string,
+  clientsById: Map<string, string>,
+): DispatchJob | null => {
   if (!node.scheduledStart) {
     return null;
   }
 
   const start = new Date(node.scheduledStart);
   const location = node.serviceLocation;
-  const client = location?.client;
-  const clientName = [client?.name?.firstName, client?.name?.lastName]
-    .filter(Boolean)
-    .join(' ')
-    .trim();
+  const clientId = location?.clientId ?? null;
+  const clientName = (clientId ? clientsById.get(clientId) : '') ?? '';
 
   return {
     id: node.id,
@@ -225,7 +280,7 @@ const toDispatchJob = (node: RawJob, timeZone: string): DispatchJob | null => {
     accessNotes: location?.accessNotes ?? null,
     pets: location?.pets ?? null,
     clientName: clientName || null,
-    clientId: client?.id ?? null,
+    clientId,
     clientNotes: node.clientNotes ?? null,
   };
 };
