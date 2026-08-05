@@ -109,6 +109,7 @@ const handler = async (
   };
 
   const { plans, truncated } = await loadPlans(client, params.servicePlanId);
+  const clientNames = await loadClientNames(client, plans);
 
   if (truncated) {
     summary.errors.push(
@@ -173,7 +174,7 @@ const handler = async (
             createCleaningJob: {
               __args: {
                 data: {
-                  name: buildJobName(plan, date),
+                  name: buildJobName(plan, date, clientNames),
                   scheduledStart: start.toISOString(),
                   scheduledEnd: end.toISOString(),
                   status: JobStatus.SCHEDULED,
@@ -380,10 +381,75 @@ const loadExistingOccurrenceKeys = async (
   return found;
 };
 
-const buildJobName = (plan: ServicePlanRecord, isoDate: string): string => {
-  const place = plan.serviceLocation?.name ?? plan.name ?? 'Cleaning';
+/**
+ * The client's name, keyed by Person id, for every plan in this run.
+ *
+ * One query for the whole batch, and none at all when no plan has a client.
+ */
+const loadClientNames = async (
+  client: CoreApiClient,
+  plans: ServicePlanRecord[],
+): Promise<Map<string, string>> => {
+  const ids = [
+    ...new Set(
+      plans
+        .map((plan) => plan.serviceLocation?.clientId)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  ];
 
-  return `${place} — ${isoDate}`;
+  if (ids.length === 0) {
+    return new Map();
+  }
+
+  try {
+    const { people } = await client.query({
+      people: {
+        __args: { filter: { id: { in: ids } }, first: ids.length },
+        edges: { node: { id: true, name: { firstName: true, lastName: true } } },
+      },
+    });
+
+    return new Map(
+      (people?.edges ?? []).map((edge: { node: RawPerson }) => [
+        edge.node.id,
+        [edge.node.name?.firstName, edge.node.name?.lastName].filter(Boolean).join(' ').trim(),
+      ]),
+    );
+  } catch {
+    // Names are cosmetic here — a job named after the property is still a
+    // perfectly good job. Never fail a scheduling run over a label.
+    return new Map();
+  }
+};
+
+type RawPerson = {
+  id: string;
+  name?: { firstName?: string | null; lastName?: string | null } | null;
+};
+
+/**
+ * What the visit is called.
+ *
+ * Named after the *client*, not the address, because the address is already a
+ * clickable Service Location chip on every card and row that shows a job —
+ * naming the job after it too meant the calendar printed the same street twice
+ * and still never said whose house it was. Falls back to the property when a
+ * job has no client, which beats a column of identical dates.
+ */
+const buildJobName = (
+  plan: ServicePlanRecord,
+  isoDate: string,
+  clientNames: Map<string, string>,
+): string => {
+  const clientId = plan.serviceLocation?.clientId;
+  const who =
+    (clientId ? clientNames.get(clientId) : '') ||
+    plan.serviceLocation?.name ||
+    plan.name ||
+    'Cleaning';
+
+  return `${who} — ${isoDate}`;
 };
 
 export default defineLogicFunction({
