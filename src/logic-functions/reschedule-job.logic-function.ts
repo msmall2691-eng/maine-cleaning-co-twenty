@@ -11,6 +11,7 @@ import {
   parseTimeOfDay,
   zonedWallTimeToUtc,
 } from 'src/lib/time';
+import { triggerParams } from 'src/lib/trigger-payload';
 
 type RescheduleResult = {
   ok: boolean;
@@ -44,12 +45,13 @@ const inputSchema: InputJsonSchema = {
  * scheduling is full of legitimate exceptions, and a tool that refuses the move
  * outright just gets worked around in a spreadsheet.
  */
-const handler = async (params: {
-  jobId?: string;
-  date?: string;
-  startTime?: string;
-  crewId?: string | null;
-}): Promise<RescheduleResult> => {
+const handler = async (payload: unknown): Promise<RescheduleResult> => {
+  const params = triggerParams<{
+    jobId?: string;
+    date?: string;
+    startTime?: string;
+    crewId?: string | null;
+  }>(payload);
   const jobId = params.jobId?.trim();
 
   if (!jobId) {

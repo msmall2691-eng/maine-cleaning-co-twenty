@@ -7,6 +7,7 @@ import { FN_SEND_MESSAGE_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-id
 import { findPersonByPhone, recordOutboundMessage } from 'src/lib/conversations';
 import { sendMetaMessage } from 'src/lib/meta';
 import { toE164 } from 'src/lib/phone';
+import { triggerParams } from 'src/lib/trigger-payload';
 import { sendTwilioSms } from 'src/lib/twilio';
 
 type SendResult = {
@@ -41,10 +42,8 @@ const inputSchema: InputJsonSchema = {
  * picking a different route. The channel is read from the conversation rather
  * than passed in — replying to a text by email is never what anyone meant.
  */
-const handler = async (params: {
-  conversationId?: string;
-  body?: string;
-}): Promise<SendResult> => {
+const handler = async (payload: unknown): Promise<SendResult> => {
+  const params = triggerParams<{ conversationId?: string; body?: string }>(payload);
   const conversationId = params.conversationId?.trim();
   const body = params.body?.trim();
 

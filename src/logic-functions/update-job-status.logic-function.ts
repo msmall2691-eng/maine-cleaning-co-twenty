@@ -4,6 +4,7 @@ import { jsonSchemaToInputSchema, type InputJsonSchema } from 'twenty-sdk/logic-
 
 import { JobStatus } from 'src/constants/domain';
 import { FN_UPDATE_JOB_STATUS_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
+import { triggerParams } from 'src/lib/trigger-payload';
 
 const VALID_STATUSES = new Set<string>(Object.values(JobStatus));
 
@@ -29,11 +30,10 @@ const inputSchema: InputJsonSchema = {
  * makes "how long does this house actually take" answerable later without
  * anyone having had to remember to record it.
  */
-const handler = async (params: {
-  jobId?: string;
-  status?: string;
-  crewNotes?: string;
-}): Promise<{ ok: boolean; jobId?: string; status?: string; error?: string }> => {
+const handler = async (
+  payload: unknown,
+): Promise<{ ok: boolean; jobId?: string; status?: string; error?: string }> => {
+  const params = triggerParams<{ jobId?: string; status?: string; crewNotes?: string }>(payload);
   const jobId = params.jobId?.trim();
   const status = params.status?.trim().toUpperCase();
 
