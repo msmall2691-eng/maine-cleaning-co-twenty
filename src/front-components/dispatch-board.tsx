@@ -154,6 +154,7 @@ const DispatchBoardComponent = () => {
     date?: string;
     startTime?: string;
     crewId?: string | null;
+    scope?: 'this' | 'future';
   }) => {
     setIsSaving(true);
 
@@ -442,18 +443,23 @@ const JobPanel = ({
     date?: string;
     startTime?: string;
     crewId?: string | null;
+    scope?: 'this' | 'future';
   }) => Promise<void>;
   onStatus: (jobId: string, status: string) => Promise<void>;
 }) => {
   const [date, setDate] = useState(job.isoDate);
   const [time, setTime] = useState(toTimeInput(job.scheduledStart));
   const [crewId, setCrewId] = useState(job.crewId ?? '');
+  const [scope, setScope] = useState<'this' | 'future'>('this');
 
-  // Re-seed the form whenever a different job is picked up.
+  // Re-seed the form whenever a different job is picked up. Scope resets to the
+  // safe option every time, so a series move can never be inherited by the next
+  // job someone happens to open.
   useEffect(() => {
     setDate(job.isoDate);
     setTime(toTimeInput(job.scheduledStart));
     setCrewId(job.crewId ?? '');
+    setScope('this');
   }, [job.id, job.isoDate, job.scheduledStart, job.crewId]);
 
   const status = JOB_STATUS_STYLE[job.status] ?? JOB_STATUS_STYLE.SCHEDULED;
@@ -519,19 +525,65 @@ const JobPanel = ({
             </option>
           ))}
         </select>
+        {/*
+          The two intentions, named in the client's words rather than the
+          system's. "This visit only" is preselected on purpose: it is the
+          reversible one, and it is what most moves actually are.
+        */}
+        <div style={styles.scopeGroup}>
+          {(
+            [
+              ['this', 'This visit only', 'A one-off. The standing schedule is unchanged.'],
+              [
+                'future',
+                'This and all future visits',
+                'They have changed their regular day or time.',
+              ],
+            ] as const
+          ).map(([value, label, help]) => (
+            <label
+              key={value}
+              style={{
+                ...styles.scopeOption,
+                ...(scope === value ? styles.scopeOptionSelected : {}),
+              }}
+            >
+              <input
+                type="radio"
+                name={`scope-${job.id}`}
+                value={value}
+                checked={scope === value}
+                onChange={() => setScope(value)}
+              />
+              <span>
+                <span style={styles.scopeLabel}>{label}</span>
+                <span style={styles.scopeHelp}>{help}</span>
+              </span>
+            </label>
+          ))}
+        </div>
         <button
           type="button"
           disabled={isSaving}
           onClick={() =>
-            void onReschedule({ jobId: job.id, date, startTime: time, crewId: crewId || null })
+            void onReschedule({
+              jobId: job.id,
+              date,
+              startTime: time,
+              crewId: crewId || null,
+              scope,
+            })
           }
           style={{ ...styles.primaryButton, ...(isSaving ? styles.buttonDisabled : {}) }}
         >
-          {isSaving ? 'Saving…' : 'Move job'}
+          {isSaving ? 'Saving…' : scope === 'future' ? 'Move this and future visits' : 'Move job'}
         </button>
-        <div style={styles.hint}>
-          Moves this visit only. The recurring plan keeps its usual schedule.
-        </div>
+        {scope === 'future' && (
+          <div style={styles.hint}>
+            Every later visit shifts by the same amount, and the plan's regular day and time
+            change to match. Visits already completed are left alone.
+          </div>
+        )}
       </div>
 
       <div style={styles.panelSection}>
@@ -921,6 +973,27 @@ const styles: Record<string, React.CSSProperties> = {
   },
   chipDot: { width: '8px', height: '8px', borderRadius: '50%' },
   hint: { fontSize: token.size.xxs, color: token.font.tertiary },
+  scopeGroup: { display: 'flex', flexDirection: 'column', gap: '4px', margin: '8px 0' },
+  scopeOption: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '8px',
+    padding: '8px',
+    borderRadius: '4px',
+    border: `1px solid ${token.border.light}`,
+    cursor: 'pointer',
+  },
+  scopeOptionSelected: {
+    borderColor: token.border.strong,
+    background: token.bg.tertiary,
+  },
+  scopeLabel: { display: 'block', fontSize: token.size.xs, color: token.font.primary },
+  scopeHelp: {
+    display: 'block',
+    fontSize: token.size.xxs,
+    color: token.font.tertiary,
+    marginTop: '2px',
+  },
   notice: {
     display: 'flex',
     flexDirection: 'column',

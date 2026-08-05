@@ -11,6 +11,12 @@ import {
   parseTimeOfDay,
   zonedWallTimeToUtc,
 } from 'src/lib/time';
+import {
+  dayDelta,
+  planSeriesShift,
+  weekdayOfIsoDate,
+  type SeriesJob,
+} from 'src/lib/reschedule-series';
 import { triggerParams } from 'src/lib/trigger-payload';
 
 type RescheduleResult = {
@@ -29,6 +35,13 @@ const inputSchema: InputJsonSchema = {
     date: { type: 'string', label: 'New date', description: 'YYYY-MM-DD, in local time.' },
     startTime: { type: 'string', label: 'New start time', description: '24-hour HH:mm.' },
     crewId: { type: 'string', label: 'Crew', description: 'Leave empty to keep the current crew.' },
+    scope: {
+      type: 'string',
+      label: 'Apply to',
+      description:
+        '"this" (default) moves only this visit. "future" also moves every later visit in the ' +
+        'same plan by the same amount and changes the standing day and time.',
+    },
   },
   required: ['jobId'],
 };
@@ -36,10 +49,12 @@ const inputSchema: InputJsonSchema = {
 /**
  * Move one visit to a new day, time or crew.
  *
- * Deliberately scoped to a single Job: a recurring plan keeps producing visits
- * on its own cadence, and a client asking to move *this* Thursday should not
- * silently rewrite every Thursday after it. The original time is kept in
- * `originalStart` so the change is visible on the record afterwards.
+ * Moves one visit by default. "They're away this Thursday" and "they've
+ * switched to Fridays" look identical in a calendar, and guessing wrong in
+ * either direction is expensive — so `scope: 'future'` is what carries a move
+ * through the rest of the standing appointment, and the default stays the
+ * reversible one. The original time is kept in `originalStart` so the change is
+ * visible on the record afterwards.
  *
  * Over-booking a crew is reported as a warning, not an error. Small-team
  * scheduling is full of legitimate exceptions, and a tool that refuses the move
@@ -51,8 +66,10 @@ const handler = async (payload: unknown): Promise<RescheduleResult> => {
     date?: string;
     startTime?: string;
     crewId?: string | null;
+    scope?: string;
   }>(payload);
   const jobId = params.jobId?.trim();
+  const movesWholeSeries = (params.scope ?? 'this').toLowerCase() === 'future';
 
   if (!jobId) {
     return { ok: false, warnings: [], error: 'A job is required.' };
@@ -74,6 +91,7 @@ const handler = async (payload: unknown): Promise<RescheduleResult> => {
           originalStart: true,
           status: true,
           crewId: true,
+          servicePlanId: true,
         },
       },
     },
@@ -88,6 +106,7 @@ const handler = async (payload: unknown): Promise<RescheduleResult> => {
         originalStart?: string | null;
         status?: string | null;
         crewId?: string | null;
+        servicePlanId?: string | null;
       }
     | undefined;
 
@@ -192,6 +211,16 @@ const handler = async (payload: unknown): Promise<RescheduleResult> => {
     },
   });
 
+  const seriesNotes = movesWholeSeries
+    ? await moveRestOfSeries(client, {
+        job,
+        anchorIsoDate: currentStart ? isoDateInZone(currentStart, timeZone) : targetDate,
+        targetDate,
+        targetTime,
+        timeZone,
+      })
+    : [];
+
   return {
     ok: true,
     jobId,
@@ -199,8 +228,112 @@ const handler = async (payload: unknown): Promise<RescheduleResult> => {
     warnings: [
       ...warnings,
       `Moved to ${targetDate} at ${formatTimeInZone(newStart, timeZone)}.`,
+      ...seriesNotes,
     ],
   };
+};
+
+/**
+ * Carry the move through the rest of the standing appointment.
+ *
+ * Two things have to change together or the schedule contradicts itself: the
+ * visits already on the calendar, and the plan that keeps making more. Updating
+ * only the visits means the next nightly run puts the old day back; updating
+ * only the plan leaves the next two months sitting on the old day.
+ *
+ * Failures are reported as warnings rather than thrown. The visit the client
+ * actually rang about has already moved by this point, and losing that to a
+ * half-applied series update would be the worse outcome.
+ */
+const moveRestOfSeries = async (
+  client: CoreApiClient,
+  {
+    job,
+    anchorIsoDate,
+    targetDate,
+    targetTime,
+    timeZone,
+  }: {
+    job: { id: string; servicePlanId?: string | null; durationMinutes?: number | null };
+    anchorIsoDate: string;
+    targetDate: string;
+    targetTime: string;
+    timeZone: string;
+  },
+): Promise<string[]> => {
+  if (!job.servicePlanId) {
+    return ['This is a one-off visit, so there was no future series to move.'];
+  }
+
+  const delta = dayDelta(anchorIsoDate, targetDate);
+
+  try {
+    const { cleaningJobs } = await client.query({
+      cleaningJobs: {
+        __args: {
+          filter: { servicePlanId: { eq: job.servicePlanId } },
+          first: 300,
+          orderBy: [{ scheduledStart: 'AscNullsLast' }],
+        },
+        edges: {
+          node: { id: true, scheduledStart: true, status: true, durationMinutes: true },
+        },
+      },
+    });
+
+    const shifts = planSeriesShift({
+      jobs: ((cleaningJobs?.edges ?? []) as Array<{ node: SeriesJob }>).map((edge) => edge.node),
+      movedJobId: job.id,
+      anchorIsoDate,
+      delta,
+      isoDateOf: (instant) => isoDateInZone(new Date(instant), timeZone),
+    });
+
+    for (const shift of shifts) {
+      const start = zonedWallTimeToUtc(shift.toIsoDate, targetTime, timeZone);
+      const minutes = job.durationMinutes ?? 120;
+
+      await client.mutation({
+        updateCleaningJob: {
+          __args: {
+            id: shift.jobId,
+            data: {
+              scheduledStart: start.toISOString(),
+              scheduledEnd: new Date(start.getTime() + minutes * 60_000).toISOString(),
+            },
+          },
+          id: true,
+        },
+      });
+    }
+
+    // The plan's anchor becomes the new date, so visits generated from here on
+    // step from where the client actually is rather than where they used to be.
+    await client.mutation({
+      updateServicePlan: {
+        __args: {
+          id: job.servicePlanId,
+          data: {
+            dayOfWeek: weekdayOfIsoDate(targetDate),
+            startTime: targetTime,
+            firstServiceDate: targetDate,
+          },
+        },
+        id: true,
+      },
+    });
+
+    return [
+      shifts.length > 0
+        ? `Moved ${shifts.length} later visit${shifts.length === 1 ? '' : 's'} by the same ${delta > 0 ? '+' : ''}${delta} day${Math.abs(delta) === 1 ? '' : 's'}.`
+        : 'No later visits needed moving.',
+      `The plan now runs ${weekdayOfIsoDate(targetDate).toLowerCase()}s at ${targetTime}.`,
+    ];
+  } catch (error) {
+    return [
+      `This visit moved, but the rest of the series did not: ${error instanceof Error ? error.message : String(error)}`,
+    ];
+  }
 };
 
 /**
