@@ -41,7 +41,7 @@ type ServicePlanRecord = {
   price?: { amountMicros?: string | number | null; currencyCode?: string | null } | null;
   serviceLocationId?: string | null;
   crewId?: string | null;
-  serviceLocation?: { id: string; name?: string | null } | null;
+  serviceLocation?: { id: string; name?: string | null; clientId?: string | null } | null;
 };
 
 type GenerationSummary = {
@@ -185,6 +185,11 @@ const handler = async (
                   occurrenceKey,
                   servicePlanId: plan.id,
                   serviceLocationId: plan.serviceLocationId,
+                  // Denormalised on purpose. Whoever is looking at a job wants
+                  // the person to call, not a second click through the
+                  // property — and the client can change hands without
+                  // rewriting the history of visits already done here.
+                  clientId: plan.serviceLocation?.clientId ?? undefined,
                   crewId: plan.crewId ?? undefined,
                   ...(plan.price?.amountMicros
                     ? {
@@ -282,7 +287,11 @@ const loadPlans = async (
     price: { amountMicros: true, currencyCode: true },
     serviceLocationId: true,
     crewId: true,
-    serviceLocation: { id: true, name: true },
+    // `clientId` rather than the nested Person: Twenty resolves relations one
+    // level deep, so `servicePlan → serviceLocation → client` would come back
+    // null. The scalar foreign key survives the second hop, and it is all the
+    // job needs to point at the right person.
+    serviceLocation: { id: true, name: true, clientId: true },
   };
 
   const filter = servicePlanId

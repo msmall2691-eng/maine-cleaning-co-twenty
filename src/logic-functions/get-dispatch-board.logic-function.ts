@@ -100,6 +100,10 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
             crewSize: true,
             clientNotes: true,
             crewId: true,
+            clientId: true,
+            // One hop from the job, so this resolves. The nested Person under
+            // serviceLocation does not — see the note there.
+            client: { id: true, name: { firstName: true, lastName: true } },
             serviceLocationId: true,
             serviceLocation: {
               id: true,
@@ -116,8 +120,9 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
               },
               // Only the id, not the Person itself. Twenty resolves relations
               // one level deep, so `job → serviceLocation → client` comes back
-              // null however it is asked for — the names are fetched below in a
-              // second query and joined in code.
+              // null however it is asked for. This is the fallback for a job
+              // created by hand against a property but with no client set on
+              // the job itself; those names are looked up separately below.
               clientId: true,
             },
           },
@@ -162,13 +167,16 @@ const handler = async (event: RoutePayload): Promise<DispatchBoard> => {
 };
 
 /**
- * The customer name for every job on the board, keyed by Person id.
+ * Names for jobs that carry no client of their own, keyed by Person id.
  *
- * A separate round trip only because Twenty will not traverse two relations in
- * one query. The ids are de-duplicated first, so a week of visits for the same
- * eight clients costs one small query rather than one per card. A failure here
- * is not worth losing the board over — the cards simply fall back to the
- * address, which is what a crew navigates by anyway.
+ * Jobs the scheduler creates get a client copied onto them, so this normally
+ * finds nothing to do and costs no round trip at all. It exists for a job
+ * someone added by hand against a property without naming a client: the
+ * property knows who owns it, but `job → serviceLocation → client` will not
+ * resolve, so the ids are collected and looked up in one extra query.
+ *
+ * A failure here is not worth losing the board over — those cards simply fall
+ * back to the address, which is what a crew navigates by anyway.
  */
 const fetchClientNames = async (
   client: CoreApiClient,
@@ -177,6 +185,7 @@ const fetchClientNames = async (
   const ids = [
     ...new Set(
       edges
+        .filter((edge) => !edge.node.client?.name)
         .map((edge) => edge.node.serviceLocation?.clientId)
         .filter((id): id is string => typeof id === 'string' && id.length > 0),
     ),
@@ -228,6 +237,8 @@ type RawJob = {
   crewSize?: number | null;
   clientNotes?: string | null;
   crewId?: string | null;
+  clientId?: string | null;
+  client?: { id?: string; name?: { firstName?: string | null; lastName?: string | null } | null } | null;
   serviceLocationId?: string | null;
   serviceLocation?: {
     id?: string;
@@ -257,8 +268,15 @@ const toDispatchJob = (
 
   const start = new Date(node.scheduledStart);
   const location = node.serviceLocation;
-  const clientId = location?.clientId ?? null;
-  const clientName = (clientId ? clientsById.get(clientId) : '') ?? '';
+
+  // The job's own client wins; the property's owner is the fallback for jobs
+  // created by hand that never got one.
+  const clientId = node.clientId ?? location?.clientId ?? null;
+  const ownName = [node.client?.name?.firstName, node.client?.name?.lastName]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  const clientName = ownName || (clientId ? (clientsById.get(clientId) ?? '') : '');
 
   return {
     id: node.id,

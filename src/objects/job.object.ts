@@ -4,6 +4,7 @@ import {
   NumberDataType,
   OnDeleteAction,
   RelationType,
+  STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
 } from 'twenty-sdk/define';
 
 import { JobStatus, ServiceType } from 'src/constants/domain';
@@ -12,6 +13,7 @@ import {
   CREW_OBJECT_UNIVERSAL_IDENTIFIER,
   JOB_ACTUAL_END_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_ACTUAL_START_FIELD_UNIVERSAL_IDENTIFIER,
+  JOB_CLIENT_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_CLIENT_NOTES_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_CREW_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_CREW_NOTES_FIELD_UNIVERSAL_IDENTIFIER,
@@ -28,6 +30,7 @@ import {
   JOB_SERVICE_PLAN_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_SERVICE_TYPE_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_STATUS_FIELD_UNIVERSAL_IDENTIFIER,
+  PERSON_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
   SERVICE_LOCATION_OBJECT_UNIVERSAL_IDENTIFIER,
   SERVICE_PLAN_OBJECT_UNIVERSAL_IDENTIFIER,
   SL_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
@@ -204,6 +207,24 @@ export default defineObject({
         relationType: RelationType.MANY_TO_ONE,
         onDelete: OnDeleteAction.CASCADE,
         joinColumnName: 'serviceLocationId',
+      },
+    },
+    {
+      universalIdentifier: JOB_CLIENT_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'client',
+      type: FieldType.RELATION,
+      label: 'Client',
+      description: 'Who to call about this visit. Copied from the property when the job is created.',
+      icon: 'IconUser',
+      relationTargetObjectMetadataUniversalIdentifier:
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.person.universalIdentifier,
+      relationTargetFieldMetadataUniversalIdentifier: PERSON_JOBS_FIELD_UNIVERSAL_IDENTIFIER,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        // Never cascade. Deleting a client must not silently wipe the history
+        // of work done at their house.
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'clientId',
       },
     },
     {
