@@ -24,6 +24,7 @@ import {
   JOB_OCCURRENCE_KEY_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_ORIGINAL_START_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_PRICE_FIELD_UNIVERSAL_IDENTIFIER,
+  JOB_REMINDER_SENT_AT_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_SCHEDULED_END_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_SCHEDULED_START_FIELD_UNIVERSAL_IDENTIFIER,
   JOB_SERVICE_LOCATION_FIELD_UNIVERSAL_IDENTIFIER,
@@ -191,6 +192,16 @@ export default defineObject({
       label: 'Originally Scheduled For',
       description: 'Set when a visit is moved, so you can see what it was rescheduled from',
       icon: 'IconHistory',
+    },
+
+    {
+      universalIdentifier: JOB_REMINDER_SENT_AT_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'reminderSentAt',
+      type: FieldType.DATE_TIME,
+      label: 'Reminder Sent',
+      description:
+        'When the client was texted about this visit. Set by the reminder run, and what stops anyone being texted twice.',
+      icon: 'IconBellRinging',
     },
 
     /* ── Relations ─────────────────────────────────────────────────────── */
