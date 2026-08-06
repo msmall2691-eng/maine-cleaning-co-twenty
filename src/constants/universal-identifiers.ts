@@ -158,6 +158,14 @@ export const FN_META_WEBHOOK_VERIFY_UNIVERSAL_IDENTIFIER = 'a2c55390-97d0-4b19-9
 export const FN_META_INBOUND_UNIVERSAL_IDENTIFIER = 'e1ad1513-a439-41e1-8de2-f66611292629';
 export const FN_WEB_FORM_INTAKE_UNIVERSAL_IDENTIFIER = '0b8fd9b2-885e-464e-a0b9-20e21087f3bf';
 
+/* ── Agent and its skills ──────────────────────────────────────────────────── */
+export const AGENT_OPS_UNIVERSAL_IDENTIFIER = '67732ab7-78a8-4ca8-9d51-f2d1ba7b5749';
+export const AGENT_OPS_ROLE_UNIVERSAL_IDENTIFIER = '03319606-10cd-4b2b-98a4-1d9cd6372211';
+export const SKILL_TRIAGE_INBOX_UNIVERSAL_IDENTIFIER = '2a378e44-c3e4-4b29-ad9f-9751fd17547c';
+export const SKILL_MOVE_A_VISIT_UNIVERSAL_IDENTIFIER = '1baa881c-4413-4b72-a05b-1b3d8d7d941e';
+export const SKILL_ONBOARD_CLIENT_UNIVERSAL_IDENTIFIER = '9ed26a3c-6b37-4181-ad9f-a40749841485';
+export const SKILL_WEEK_AHEAD_UNIVERSAL_IDENTIFIER = 'a0d09d36-32f5-41b5-bcfc-0657ed05194a';
+
 /* ── Front components ──────────────────────────────────────────────────────── */
 export const FC_DISPATCH_BOARD_UNIVERSAL_IDENTIFIER = '8c3bff90-2c01-4bf6-a703-945a9e4bb40c';
 export const FC_OMNI_INBOX_UNIVERSAL_IDENTIFIER = '4445fd5d-3fc7-421b-9443-c0b2c070873e';
