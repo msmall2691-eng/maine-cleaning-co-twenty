@@ -154,6 +154,10 @@ export const FN_WEB_FORM_INTAKE_UNIVERSAL_IDENTIFIER = '0b8fd9b2-885e-464e-a0b9-
 /* ── Front components ──────────────────────────────────────────────────────── */
 export const FC_DISPATCH_BOARD_UNIVERSAL_IDENTIFIER = '8c3bff90-2c01-4bf6-a703-945a9e4bb40c';
 export const FC_OMNI_INBOX_UNIVERSAL_IDENTIFIER = '4445fd5d-3fc7-421b-9443-c0b2c070873e';
+export const FC_APPLY_MOVE_TO_SERIES_UNIVERSAL_IDENTIFIER =
+  '4ab735a9-f99f-48eb-9afa-8e03dee213ee';
+export const CMD_APPLY_MOVE_TO_SERIES_UNIVERSAL_IDENTIFIER =
+  '25a33630-7c19-467b-9a6f-e8aadc1cb472';
 export const FC_RECORD_CONVERSATIONS_UNIVERSAL_IDENTIFIER = 'c0853641-8e03-4f71-a8c7-e1b06cd57e53';
 
 /* ── Page layouts, tabs and widgets ────────────────────────────────────────── */

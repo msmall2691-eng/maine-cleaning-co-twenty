@@ -580,8 +580,8 @@ const JobPanel = ({
         </button>
         {scope === 'future' && (
           <div style={styles.hint}>
-            Every later visit shifts by the same amount, and the plan's regular day and time
-            change to match. Visits already completed are left alone.
+            Later visits line up on the usual cadence counting from this one, and the plan's
+            regular day and time change to match. Visits already completed are left alone.
           </div>
         )}
       </div>

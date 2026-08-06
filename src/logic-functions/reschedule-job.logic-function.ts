@@ -2,7 +2,7 @@ import { CoreApiClient } from 'twenty-client-sdk/core';
 import { defineLogicFunction } from 'twenty-sdk/define';
 import { jsonSchemaToInputSchema, type InputJsonSchema } from 'twenty-sdk/logic-function';
 
-import { ACTIVE_JOB_STATUSES, JobStatus } from 'src/constants/domain';
+import { ACTIVE_JOB_STATUSES, JobStatus, ServiceFrequency } from 'src/constants/domain';
 import { FN_RESCHEDULE_JOB_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
 import {
   addDaysToIsoDate,
@@ -11,12 +11,7 @@ import {
   parseTimeOfDay,
   zonedWallTimeToUtc,
 } from 'src/lib/time';
-import {
-  dayDelta,
-  planSeriesShift,
-  weekdayOfIsoDate,
-  type SeriesJob,
-} from 'src/lib/reschedule-series';
+import { respaceSeries, weekdayOfIsoDate, type SeriesJob } from 'src/lib/reschedule-series';
 import { triggerParams } from 'src/lib/trigger-payload';
 
 type RescheduleResult = {
@@ -212,13 +207,7 @@ const handler = async (payload: unknown): Promise<RescheduleResult> => {
   });
 
   const seriesNotes = movesWholeSeries
-    ? await moveRestOfSeries(client, {
-        job,
-        anchorIsoDate: currentStart ? isoDateInZone(currentStart, timeZone) : targetDate,
-        targetDate,
-        targetTime,
-        timeZone,
-      })
+    ? await moveRestOfSeries(client, { job, targetDate, targetTime, timeZone })
     : [];
 
   return {
@@ -249,13 +238,11 @@ const moveRestOfSeries = async (
   client: CoreApiClient,
   {
     job,
-    anchorIsoDate,
     targetDate,
     targetTime,
     timeZone,
   }: {
     job: { id: string; servicePlanId?: string | null; durationMinutes?: number | null };
-    anchorIsoDate: string;
     targetDate: string;
     targetTime: string;
     timeZone: string;
@@ -265,38 +252,45 @@ const moveRestOfSeries = async (
     return ['This is a one-off visit, so there was no future series to move.'];
   }
 
-  const delta = dayDelta(anchorIsoDate, targetDate);
-
   try {
-    const { cleaningJobs } = await client.query({
-      cleaningJobs: {
-        __args: {
-          filter: { servicePlanId: { eq: job.servicePlanId } },
-          first: 300,
-          orderBy: [{ scheduledStart: 'AscNullsLast' }],
+    const [{ cleaningJobs }, { servicePlans }] = await Promise.all([
+      client.query({
+        cleaningJobs: {
+          __args: {
+            filter: { servicePlanId: { eq: job.servicePlanId } },
+            first: 300,
+            orderBy: [{ scheduledStart: 'AscNullsLast' }],
+          },
+          edges: { node: { id: true, scheduledStart: true, status: true } },
         },
-        edges: {
-          node: { id: true, scheduledStart: true, status: true, durationMinutes: true },
+      }),
+      client.query({
+        servicePlans: {
+          __args: { filter: { id: { eq: job.servicePlanId } }, first: 1 },
+          edges: { node: { id: true, frequency: true } },
         },
-      },
-    });
+      }),
+    ]);
 
-    const shifts = planSeriesShift({
+    const frequency =
+      (servicePlans?.edges?.[0]?.node?.frequency as ServiceFrequency) ?? ServiceFrequency.BIWEEKLY;
+
+    const { moves, unplaced } = respaceSeries({
       jobs: ((cleaningJobs?.edges ?? []) as Array<{ node: SeriesJob }>).map((edge) => edge.node),
       movedJobId: job.id,
-      anchorIsoDate,
-      delta,
+      anchorIsoDate: targetDate,
+      frequency,
       isoDateOf: (instant) => isoDateInZone(new Date(instant), timeZone),
     });
 
-    for (const shift of shifts) {
-      const start = zonedWallTimeToUtc(shift.toIsoDate, targetTime, timeZone);
+    for (const move of moves) {
+      const start = zonedWallTimeToUtc(move.toIsoDate, targetTime, timeZone);
       const minutes = job.durationMinutes ?? 120;
 
       await client.mutation({
         updateCleaningJob: {
           __args: {
-            id: shift.jobId,
+            id: move.jobId,
             data: {
               scheduledStart: start.toISOString(),
               scheduledEnd: new Date(start.getTime() + minutes * 60_000).toISOString(),
@@ -307,8 +301,9 @@ const moveRestOfSeries = async (
       });
     }
 
-    // The plan's anchor becomes the new date, so visits generated from here on
-    // step from where the client actually is rather than where they used to be.
+    // The plan's anchor becomes this visit, so the nightly scheduler generates
+    // from the same starting point the re-spacing used. Leaving it behind would
+    // have tomorrow's run quietly recreating the old pattern.
     await client.mutation({
       updateServicePlan: {
         __args: {
@@ -324,10 +319,13 @@ const moveRestOfSeries = async (
     });
 
     return [
-      shifts.length > 0
-        ? `Moved ${shifts.length} later visit${shifts.length === 1 ? '' : 's'} by the same ${delta > 0 ? '+' : ''}${delta} day${Math.abs(delta) === 1 ? '' : 's'}.`
-        : 'No later visits needed moving.',
+      moves.length > 0
+        ? `Lined up ${moves.length} later visit${moves.length === 1 ? '' : 's'} with this one.`
+        : 'The later visits were already in line with this one.',
       `The plan now runs ${weekdayOfIsoDate(targetDate).toLowerCase()}s at ${targetTime}.`,
+      ...(unplaced.length > 0
+        ? [`${unplaced.length} visit(s) had no place in the new pattern and were left alone.`]
+        : []),
     ];
   } catch (error) {
     return [

@@ -1,24 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
-import { DayOfWeek, JobStatus } from 'src/constants/domain';
-import {
-  dayDelta,
-  planSeriesShift,
-  weekdayOfIsoDate,
-  type SeriesJob,
-} from 'src/lib/reschedule-series';
+import { DayOfWeek, JobStatus, ServiceFrequency } from 'src/constants/domain';
+import { respaceSeries, weekdayOfIsoDate, type SeriesJob } from 'src/lib/reschedule-series';
 
 /** Every visit here is 13:00 UTC = 9am in Maine on daylight time. */
 const at = (isoDate: string) => `${isoDate}T13:00:00.000Z`;
 const isoDateOf = (instant: string) => instant.slice(0, 10);
 
-// Casey Allison's real series: biweekly Wednesdays from 2026-08-05.
+// Casey Allison's real series: biweekly Wednesdays.
 const series: SeriesJob[] = [
   { id: 'aug05', scheduledStart: at('2026-08-05'), status: JobStatus.COMPLETED },
   { id: 'aug19', scheduledStart: at('2026-08-19'), status: JobStatus.SCHEDULED },
   { id: 'sep02', scheduledStart: at('2026-09-02'), status: JobStatus.SCHEDULED },
   { id: 'sep16', scheduledStart: at('2026-09-16'), status: JobStatus.CONFIRMED },
 ];
+
+const respace = (overrides = {}) =>
+  respaceSeries({
+    jobs: series,
+    movedJobId: 'aug19',
+    anchorIsoDate: '2026-08-21',
+    frequency: ServiceFrequency.BIWEEKLY,
+    isoDateOf,
+    ...overrides,
+  });
 
 describe('weekdayOfIsoDate', () => {
   it('reads the weekday off a date', () => {
@@ -28,103 +33,125 @@ describe('weekdayOfIsoDate', () => {
   });
 });
 
-describe('dayDelta', () => {
-  it('counts forward and backward', () => {
-    expect(dayDelta('2026-08-19', '2026-08-21')).toBe(2);
-    expect(dayDelta('2026-08-19', '2026-08-17')).toBe(-2);
-  });
-
-  it('crosses a month boundary', () => {
-    expect(dayDelta('2026-08-31', '2026-09-02')).toBe(2);
-  });
-});
-
-describe('planSeriesShift', () => {
-  const shift = (overrides = {}) =>
-    planSeriesShift({
-      jobs: series,
-      movedJobId: 'aug19',
-      anchorIsoDate: '2026-08-19',
-      delta: 2,
-      isoDateOf,
-      ...overrides,
-    });
-
-  it('moves every later visit by the same number of days', () => {
-    expect(shift()).toEqual([
+describe('respaceSeries', () => {
+  it('lines the later visits up on the cadence from the moved one', () => {
+    // Moved to Friday the 21st, biweekly: the rest become Sep 4 and Sep 18.
+    expect(respace().moves).toEqual([
       { jobId: 'sep02', fromIsoDate: '2026-09-02', toIsoDate: '2026-09-04' },
       { jobId: 'sep16', fromIsoDate: '2026-09-16', toIsoDate: '2026-09-18' },
     ]);
   });
 
-  it('preserves the cadence — Wednesdays become Fridays, still 14 days apart', () => {
-    const dates = shift().map((s) => s.toIsoDate);
+  it('keeps the weekday and the interval', () => {
+    const dates = respace().moves.map((m) => m.toIsoDate);
 
     expect(dates.every((d) => weekdayOfIsoDate(d) === DayOfWeek.FRIDAY)).toBe(true);
-    expect(dayDelta(dates[0], dates[1])).toBe(14);
+    expect(Date.parse(dates[1]) - Date.parse(dates[0])).toBe(14 * 86_400_000);
+  });
+
+  it('works with no date change at all, which is how the calendar uses it', () => {
+    // A card dragged on Twenty's own calendar is already at its new date, so
+    // there is no "from" to measure against — only the anchor. Aug 19 is a
+    // Wednesday and the series is already on Wednesdays, so nothing else moves.
+    expect(respace({ anchorIsoDate: '2026-08-19' }).moves).toEqual([]);
+  });
+
+  it('repairs a series that has drifted out of step', () => {
+    // Aug 12 then Aug 19 is a seven-day gap in a fortnightly plan — exactly the
+    // state a single-visit move leaves behind.
+    const drifted: SeriesJob[] = [
+      { id: 'aug12', scheduledStart: at('2026-08-12'), status: JobStatus.SCHEDULED },
+      { id: 'aug19', scheduledStart: at('2026-08-19'), status: JobStatus.SCHEDULED },
+      { id: 'sep02', scheduledStart: at('2026-09-02'), status: JobStatus.SCHEDULED },
+    ];
+
+    const { moves } = respaceSeries({
+      jobs: drifted,
+      movedJobId: 'aug12',
+      anchorIsoDate: '2026-08-12',
+      frequency: ServiceFrequency.BIWEEKLY,
+      isoDateOf,
+    });
+
+    expect(moves).toEqual([
+      { jobId: 'aug19', fromIsoDate: '2026-08-19', toIsoDate: '2026-08-26' },
+      { jobId: 'sep02', fromIsoDate: '2026-09-02', toIsoDate: '2026-09-09' },
+    ]);
   });
 
   it('leaves the past alone', () => {
-    // aug05 is already done and is before the move. Rewriting history to keep a
-    // pattern tidy would be worse than an uneven pattern.
-    expect(shift().some((s) => s.jobId === 'aug05')).toBe(false);
+    // aug05 is done and sits before the move. Rewriting history to keep a
+    // pattern tidy would be worse than an untidy pattern.
+    expect(respace().moves.some((m) => m.jobId === 'aug05')).toBe(false);
   });
 
   it('does not move the visit that was moved', () => {
-    expect(shift().some((s) => s.jobId === 'aug19')).toBe(false);
+    expect(respace().moves.some((m) => m.jobId === 'aug19')).toBe(false);
   });
 
   it.each([JobStatus.COMPLETED, JobStatus.CANCELLED, JobStatus.SKIPPED, JobStatus.IN_PROGRESS])(
     'never touches a %s visit even when it is in the future',
     (status) => {
-      const shifts = planSeriesShift({
+      const { moves } = respaceSeries({
         jobs: [
-          { id: 'later', scheduledStart: at('2026-09-02'), status },
           { id: 'aug19', scheduledStart: at('2026-08-19'), status: JobStatus.SCHEDULED },
+          { id: 'later', scheduledStart: at('2026-09-02'), status },
         ],
         movedJobId: 'aug19',
-        anchorIsoDate: '2026-08-19',
-        delta: 2,
+        anchorIsoDate: '2026-08-21',
+        frequency: ServiceFrequency.BIWEEKLY,
         isoDateOf,
       });
 
-      expect(shifts).toEqual([]);
+      expect(moves).toEqual([]);
     },
   );
 
-  it('does nothing when the date has not changed', () => {
-    // Changing only the time or the crew must not renumber the whole series.
-    expect(shift({ delta: 0 })).toEqual([]);
+  it('honours a three-weekly plan rather than assuming fortnightly', () => {
+    const { moves } = respace({ frequency: ServiceFrequency.EVERY_THREE_WEEKS });
+
+    expect(moves.map((m) => m.toIsoDate)).toEqual(['2026-09-11', '2026-10-02']);
   });
 
-  it('moves a series earlier as happily as later', () => {
-    expect(shift({ delta: -1 }).map((s) => s.toIsoDate)).toEqual(['2026-09-01', '2026-09-15']);
+  it('handles monthly, where the step is not a fixed number of days', () => {
+    const { moves } = respace({
+      anchorIsoDate: '2026-08-31',
+      frequency: ServiceFrequency.MONTHLY,
+    });
+
+    // September has 30 days, so a 31st anchor clamps rather than skipping.
+    expect(moves.map((m) => m.toIsoDate)).toEqual(['2026-09-30', '2026-10-31']);
   });
 
-  it('shifts from where the visit was, not from today', () => {
-    // aug19 has already been dragged to the 20th by hand. Moving it to the 21st
-    // is a one-day change, and the rest of the series should follow by one day
-    // — not by the two it sits from the original anchor.
-    const shifts = planSeriesShift({
-      jobs: series,
-      movedJobId: 'aug19',
-      anchorIsoDate: '2026-08-20',
-      delta: 1,
+  it('reports a visit it could not place instead of dropping it silently', () => {
+    const { moves, unplaced } = respaceSeries({
+      jobs: [
+        { id: 'now', scheduledStart: at('2026-08-19'), status: JobStatus.SCHEDULED },
+        { id: 'orphan', scheduledStart: at('2026-09-02'), status: JobStatus.SCHEDULED },
+      ],
+      movedJobId: 'now',
+      // A one-time plan produces exactly one date and no more.
+      anchorIsoDate: '2026-08-21',
+      frequency: ServiceFrequency.ONE_TIME,
       isoDateOf,
     });
 
-    expect(shifts.map((s) => s.toIsoDate)).toEqual(['2026-09-03', '2026-09-17']);
+    expect(moves).toEqual([]);
+    expect(unplaced).toEqual(['orphan']);
   });
 
   it('ignores a job with no date rather than crashing', () => {
-    const shifts = planSeriesShift({
-      jobs: [{ id: 'ghost', scheduledStart: null, status: JobStatus.SCHEDULED }],
+    const { moves } = respaceSeries({
+      jobs: [
+        { id: 'aug19', scheduledStart: at('2026-08-19'), status: JobStatus.SCHEDULED },
+        { id: 'ghost', scheduledStart: null, status: JobStatus.SCHEDULED },
+      ],
       movedJobId: 'aug19',
-      anchorIsoDate: '2026-08-19',
-      delta: 2,
+      anchorIsoDate: '2026-08-21',
+      frequency: ServiceFrequency.BIWEEKLY,
       isoDateOf,
     });
 
-    expect(shifts).toEqual([]);
+    expect(moves).toEqual([]);
   });
 });

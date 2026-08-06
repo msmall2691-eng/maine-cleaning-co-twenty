@@ -1,22 +1,27 @@
-import { DAY_OF_WEEK_INDEX, DayOfWeek, JobStatus } from 'src/constants/domain';
-import { addDaysToIsoDate, daysBetweenIsoDates } from 'src/lib/time';
+import { DAY_OF_WEEK_INDEX, DayOfWeek, JobStatus, ServiceFrequency } from 'src/constants/domain';
+import { occurrencesInWindow } from 'src/lib/recurrence';
+import { addDaysToIsoDate } from 'src/lib/time';
 
 /**
  * Moving a standing appointment, not just one visit.
  *
- * "They've switched to Fridays" and "they're away this Thursday" are different
- * requests that look identical in a calendar. Doing the second when someone
+ * "They're away this Thursday" and "they've switched to Fridays" are different
+ * requests that look identical on a calendar. Doing the second when someone
  * meant the first leaves a client's whole schedule wrong; doing the first when
- * they meant the second rewrites months of work over a one-off. So the caller
- * says which, and this module only handles the harder case.
+ * they meant the second rewrites months of work over a one-off. The caller
+ * says which; this module only handles the harder case.
  *
- * The whole series is *shifted* by the same number of days rather than deleted
- * and regenerated. Regenerating is the obvious implementation and it is worse:
- * it throws away the crew assignment, the notes and the status on every future
- * visit to arrive at the same dates a shift would have produced.
+ * The later visits are **re-spaced onto the plan's own cadence** counting from
+ * the moved visit, rather than nudged by however many days it happened to
+ * move. Shifting by a delta is the tempting implementation and it cannot work
+ * everywhere: dragging a card on Twenty's own calendar changes the date in
+ * place, so by the time anything can react, where the visit *used to be* is
+ * gone. Re-spacing needs only where it is now, which is knowable from any
+ * entry point — and it is closer to what the request means anyway, since
+ * "every other Friday from this one" is the thing the client actually said.
  */
 
-/** Statuses that a series move is allowed to touch. Finished work is history. */
+/** Statuses a series move is allowed to touch. Finished work is history. */
 export const MOVEABLE_STATUSES: string[] = [
   JobStatus.SCHEDULED,
   JobStatus.CONFIRMED,
@@ -31,69 +36,78 @@ const WEEKDAY_BY_INDEX = Object.fromEntries(
 export const weekdayOfIsoDate = (isoDate: string): DayOfWeek =>
   WEEKDAY_BY_INDEX[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
 
-/** Whole days from one calendar date to another. Negative when moving earlier. */
-export const dayDelta = (fromIsoDate: string, toIsoDate: string): number =>
-  daysBetweenIsoDates(fromIsoDate, toIsoDate);
-
 export type SeriesJob = {
   id: string;
   scheduledStart?: string | null;
   status?: string | null;
-  durationMinutes?: number | null;
 };
 
-export type SeriesShift = {
-  jobId: string;
-  fromIsoDate: string;
-  toIsoDate: string;
+export type SeriesMove = { jobId: string; fromIsoDate: string; toIsoDate: string };
+
+export type SeriesRespaceResult = {
+  moves: SeriesMove[];
+  /** Visits with no date left to sit on, because the plan ran out of occurrences. */
+  unplaced: string[];
 };
 
 /**
- * Which later visits move, and to when.
+ * Where each later visit lands once this one becomes the pattern.
  *
- * `anchorIsoDate` is where the moved visit *was*, so a series that has already
- * been part-rescheduled by hand still shifts by the intended amount rather than
- * by the distance from whatever today happens to be.
+ * Occurrences come from the same recurrence engine the nightly scheduler uses,
+ * so a re-spaced series and a freshly generated one cannot disagree — which
+ * would otherwise show up as duplicate or missing visits the next morning.
  */
-export const planSeriesShift = ({
+export const respaceSeries = ({
   jobs,
   movedJobId,
   anchorIsoDate,
-  delta,
+  frequency,
   isoDateOf,
 }: {
   jobs: SeriesJob[];
   movedJobId: string;
   anchorIsoDate: string;
-  delta: number;
-  /** Renders a job's UTC start as a calendar date in the business's timezone. */
+  frequency: ServiceFrequency;
   isoDateOf: (isoInstant: string) => string;
-}): SeriesShift[] => {
-  if (delta === 0) {
-    return [];
+}): SeriesRespaceResult => {
+  const later = jobs
+    .filter((job) => job.id !== movedJobId && job.scheduledStart)
+    .filter((job) => MOVEABLE_STATUSES.includes(job.status ?? ''))
+    .map((job) => ({ job, from: isoDateOf(job.scheduledStart as string) }))
+    // Strictly after the moved visit. Anything earlier belongs to the old
+    // arrangement and stays where the client expects it.
+    .filter((entry) => entry.from > anchorIsoDate)
+    .sort((a, b) => a.from.localeCompare(b.from));
+
+  if (later.length === 0) {
+    return { moves: [], unplaced: [] };
   }
 
-  const shifts: SeriesShift[] = [];
+  // Ask for a window wide enough to cover every visit even if the cadence
+  // stretches: a year past the last one is slack no real plan uses up.
+  const through = addDaysToIsoDate(later[later.length - 1].from, 400);
 
-  for (const job of jobs) {
-    if (job.id === movedJobId || !job.scheduledStart) {
-      continue;
+  const dates = occurrencesInWindow(
+    { frequency, firstServiceDate: anchorIsoDate, dayOfWeek: weekdayOfIsoDate(anchorIsoDate) },
+    { from: anchorIsoDate, through },
+  ).filter((date) => date > anchorIsoDate);
+
+  const moves: SeriesMove[] = [];
+  const unplaced: string[] = [];
+
+  later.forEach((entry, index) => {
+    const to = dates[index];
+
+    if (!to) {
+      unplaced.push(entry.job.id);
+
+      return;
     }
 
-    if (!MOVEABLE_STATUSES.includes(job.status ?? '')) {
-      continue;
+    if (to !== entry.from) {
+      moves.push({ jobId: entry.job.id, fromIsoDate: entry.from, toIsoDate: to });
     }
+  });
 
-    const from = isoDateOf(job.scheduledStart);
-
-    // Strictly later than the visit that was moved. A visit earlier in the
-    // series belongs to the old arrangement and stays where the client expects.
-    if (from <= anchorIsoDate) {
-      continue;
-    }
-
-    shifts.push({ jobId: job.id, fromIsoDate: from, toIsoDate: addDaysToIsoDate(from, delta) });
-  }
-
-  return shifts;
+  return { moves, unplaced };
 };
