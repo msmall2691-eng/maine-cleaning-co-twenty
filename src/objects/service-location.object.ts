@@ -22,6 +22,7 @@ import {
   SL_ADDRESS_FIELD_UNIVERSAL_IDENTIFIER,
   SL_BATHROOMS_FIELD_UNIVERSAL_IDENTIFIER,
   SL_BEDROOMS_FIELD_UNIVERSAL_IDENTIFIER,
+  SL_BOOKING_CALENDAR_FIELD_UNIVERSAL_IDENTIFIER,
   SL_CLIENT_FIELD_UNIVERSAL_IDENTIFIER,
   SL_CONVERSATIONS_FIELD_UNIVERSAL_IDENTIFIER,
   SL_ENTRY_CODE_FIELD_UNIVERSAL_IDENTIFIER,
@@ -35,6 +36,8 @@ import {
   SL_SPECIAL_INSTRUCTIONS_FIELD_UNIVERSAL_IDENTIFIER,
   SL_SQUARE_FEET_FIELD_UNIVERSAL_IDENTIFIER,
   SL_SUPPLIES_FIELD_UNIVERSAL_IDENTIFIER,
+  SL_TURNOVER_DURATION_FIELD_UNIVERSAL_IDENTIFIER,
+  SL_TURNOVER_TIME_FIELD_UNIVERSAL_IDENTIFIER,
   SP_SERVICE_LOCATION_FIELD_UNIVERSAL_IDENTIFIER,
 } from 'src/constants/universal-identifiers';
 
@@ -180,6 +183,35 @@ export default defineObject({
       label: 'Special Instructions',
       description: 'Standing requests — skip the office, use the blue mop, etc.',
       icon: 'IconNotes',
+    },
+    {
+      universalIdentifier: SL_BOOKING_CALENDAR_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'bookingCalendarUrl',
+      type: FieldType.TEXT,
+      label: 'Booking Calendar (iCal)',
+      description:
+        "The property's .ics export from Airbnb, VRBO or its channel manager. Paste it here and " +
+        'turnover cleans appear on the board as bookings do.',
+      icon: 'IconCalendarShare',
+    },
+    {
+      universalIdentifier: SL_TURNOVER_TIME_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'turnoverStartTime',
+      type: FieldType.TEXT,
+      label: 'Turnover Start Time',
+      description: 'When the crew can get in on a checkout day. 24-hour HH:mm.',
+      icon: 'IconClockHour10',
+      defaultValue: "'10:00'",
+    },
+    {
+      universalIdentifier: SL_TURNOVER_DURATION_FIELD_UNIVERSAL_IDENTIFIER,
+      name: 'turnoverMinutes',
+      type: FieldType.NUMBER,
+      label: 'Turnover Length (minutes)',
+      description: 'How long a changeover clean takes here.',
+      icon: 'IconHourglass',
+      defaultValue: 180,
+      universalSettings: { dataType: NumberDataType.INT },
     },
     {
       universalIdentifier: SL_IS_ACTIVE_FIELD_UNIVERSAL_IDENTIFIER,
